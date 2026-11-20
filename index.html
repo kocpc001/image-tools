@@ -732,6 +732,16 @@
         #youtubePreview { display: block; max-width: 100%; height: auto; margin: 16px auto; }
         #youtubePreview[hidden], #youtubeWatermarkOptions[hidden] { display: none; }
         #youtubeStatus { min-height: 1.5em; overflow-wrap: anywhere; }
+        #xEmbedArea { margin: 24px auto; padding: clamp(14px, 3vw, 24px); border: 1px solid #ddd; border-radius: 16px; background: #fafafa; }
+        #xEmbedArea > p { margin: 0 0 16px; color: #555; line-height: 1.6; }
+        .x-embed-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+        .x-embed-fields label { display: grid; gap: 8px; font-weight: 600; }
+        .x-embed-fields textarea { height: 250px; resize: vertical; border: 1px solid #aaa; border-radius: 8px; background: #fff; font-family: ui-monospace, Consolas, monospace; }
+        .x-embed-fields textarea:focus-visible { outline: 2px solid #176bdb; outline-offset: 2px; }
+        .x-embed-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+        .x-embed-actions button { padding: 10px 14px; border: 0; border-radius: 8px; background: #176bdb; color: white; font: inherit; cursor: pointer; }
+        .x-embed-actions button:disabled { opacity: .5; cursor: not-allowed; }
+        #xEmbedStatus { min-height: 1.5em; margin: 12px 0 0; }
     </style>
 
 </head>
@@ -768,7 +778,26 @@
         <button id="htmlCleanerMode" class="mode-button">去除無用字元</button>
         <button id="youtubeMode" class="mode-button">YouTube 封面下載</button>
         <button id="wordTableMode" class="mode-button">Word表格轉HTML</button>
+        <button id="xEmbedMode" class="mode-button">X 影片嵌入轉換</button>
     </div>
+    <section id="xEmbedArea" aria-labelledby="pageTitle" hidden>
+        <p>貼上 X 的影片嵌入 HTML，可一次轉換多段。輸出以容器的 100% 寬度顯示影片。</p>
+        <form id="xEmbedForm">
+            <div class="x-embed-fields">
+                <label for="xEmbedInput">原始嵌入 HTML
+                    <textarea id="xEmbedInput" class="conv-textarea" spellcheck="false" placeholder="貼上從 X 複製的影片嵌入語法"></textarea>
+                </label>
+                <label for="xEmbedOutput">轉換後的 HTML
+                    <textarea id="xEmbedOutput" class="conv-textarea" spellcheck="false" readonly></textarea>
+                </label>
+            </div>
+            <div class="x-embed-actions">
+                <button type="submit">轉換</button>
+                <button id="xEmbedCopy" type="button" disabled>複製 HTML</button>
+            </div>
+            <p id="xEmbedStatus" role="status"></p>
+        </form>
+    </section>
     <section id="youtubeArea" aria-labelledby="youtubeHeading">
         <h2 id="youtubeHeading">YouTube 封面下載</h2>
         <p>貼上影片連結，取得可用的最高解析度封面。輸出統一為 JPG、長邊最多 <span id="youtubeSizeLimit">1280</span>px，保持比例、不放大小圖，固定加上 1px 黑框。</p>
@@ -1239,6 +1268,7 @@
     </div>
 
     <script src="youtube-thumbnail.js"></script>
+    <script src="x-video-embed.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.min.js"></script>
     <script>
         // Define global constants for max crop dimensions
@@ -1525,6 +1555,7 @@
         const cropImageModeBtn = document.getElementById('cropImageMode');
         const chineseConvModeBtn = document.getElementById('chineseConvMode');
         const youtubeModeBtn = document.getElementById('youtubeMode');
+        const xEmbedModeBtn = document.getElementById('xEmbedMode');
         const wordTableModeBtn = document.getElementById('wordTableMode');
         const logoInput = document.getElementById('logoInput');
         const logoStatus = document.getElementById('logoStatus');
@@ -1537,6 +1568,7 @@
         const cropImageArea = document.getElementById('cropImageArea');
         const chineseConvArea = document.getElementById('chineseConvArea');
         const youtubeArea = document.getElementById('youtubeArea');
+        const xEmbedArea = document.getElementById('xEmbedArea');
         const wordTableToHtmlArea = document.getElementById('wordTableToHtmlArea');
         const cropCanvas = document.getElementById('cropCanvas');
         const cropCtx = cropCanvas.getContext('2d');
@@ -1655,6 +1687,7 @@
 
         // 使用 capture 監聽，避免切換按鈕或品質選單取得焦點後漏掉貼上事件。
         window.addEventListener('paste', (event) => {
+            if (currentMode === 'xEmbed') return;
             const imageFiles = Array.from(event.clipboardData?.items || [])
                 .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
                 .map(item => item.getAsFile())
@@ -1669,7 +1702,7 @@
 
         // 部分瀏覽器在切換控制項後不會再次送出 paste；以 Clipboard API 作為 Ctrl+V 備援。
         window.addEventListener('keydown', (event) => {
-            if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'v') return;
+            if (currentMode === 'xEmbed' || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'v') return;
             const keydownAt = Date.now();
 
             setTimeout(async () => {
@@ -1698,6 +1731,7 @@
         cropImageModeBtn.addEventListener('click', () => setMode('cropImage')); // 新增：裁切模式按鈕事件
         chineseConvModeBtn.addEventListener('click', () => setMode('chineseConv'));
         youtubeModeBtn.addEventListener('click', () => setMode('youtube'));
+        xEmbedModeBtn.addEventListener('click', () => setMode('xEmbed'));
         const htmlCleanerModeBtn = document.getElementById('htmlCleanerMode');
         const htmlCleanerArea = document.getElementById('htmlCleanerArea');
         htmlCleanerModeBtn.addEventListener('click', () => setMode('htmlCleaner'));
@@ -1869,7 +1903,7 @@
             }
 
             currentMode = mode;
-            [resize320ModeBtn, resize1280ModeBtn, addWatermarkModeBtn, adaSpecialModeBtn, screenshotArrangeModeBtn, cropImageModeBtn, borderlessScreenshotArrangeModeBtn, chineseConvModeBtn, htmlCleanerModeBtn, youtubeModeBtn, wordTableModeBtn].forEach(btn => btn.classList.remove('active'));
+            [resize320ModeBtn, resize1280ModeBtn, addWatermarkModeBtn, adaSpecialModeBtn, screenshotArrangeModeBtn, cropImageModeBtn, borderlessScreenshotArrangeModeBtn, chineseConvModeBtn, htmlCleanerModeBtn, youtubeModeBtn, wordTableModeBtn, xEmbedModeBtn].forEach(btn => btn.classList.remove('active'));
 
             selectLogoBtn.style.display = 'none';
             selectAdaLogoBtn.style.display = 'none';
@@ -1881,6 +1915,7 @@
             chineseConvArea.style.display = 'none';
             htmlCleanerArea.style.display = 'none';
             youtubeArea.style.display = 'none';
+            xEmbedArea.hidden = true;
             youtubeTool.cancel();
             wordTableToHtmlArea.style.display = 'none';
 
@@ -1954,6 +1989,12 @@
                 dropZone.style.display = 'none';
                 fileInput.style.display = 'none';
                 previewArea.style.display = 'none';
+            } else if (mode === 'xEmbed') {
+                xEmbedModeBtn.classList.add('active');
+                pageTitle.textContent = xEmbedModeBtn.textContent;
+                xEmbedArea.hidden = false;
+                dropZone.style.display = 'none';
+                document.getElementById('xEmbedInput').focus();
             } else if (mode === 'youtube') {
                 youtubeModeBtn.classList.add('active');
                 pageTitle.textContent = 'YouTube 封面下載';
