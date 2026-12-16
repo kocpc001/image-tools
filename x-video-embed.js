@@ -33,7 +33,7 @@
       if (!id) throw new Error(`第 ${index + 1} 段找不到有效的 X 貼文網址。請貼上完整嵌入 HTML 或貼文網址。`);
       const path = new URL(link).pathname;
       const user = path.match(/^\/([a-z0-9_]+)\/status\//i)?.[1] || 'i';
-      return `<blockquote class="twitter-tweet" data-media-max-width="100%"><a rel="nofollow" href="https://x.com/${user}/status/${id}">在 X 觀看影片</a></blockquote>`;
+      return `<blockquote class="twitter-tweet" data-media-max-width="1200"><a rel="nofollow" href="https://x.com/${user}/status/${id}">在 X 觀看影片</a></blockquote>`;
     });
     return { html: result.join('\n') + '\n<script async src="https://platform.x.com/widgets.js" charset="utf-8"></script>', count: result.length };
   }
