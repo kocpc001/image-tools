@@ -6,6 +6,10 @@
   function postId(href) {
     try {
       const url = new URL(href);
+      if (url.origin === 'https://platform.twitter.com' && url.pathname === '/embed/Tweet.html') {
+        const id = url.searchParams.get('id');
+        return /^\d+$/.test(id) ? id : null;
+      }
       if (url.protocol === 'https:' && postHosts.has(url.hostname) && !url.username && !url.password) {
         const legacy = url.pathname.match(/^\/i\/videos\/tweet\/(\d+)\/?$/);
         if (legacy) return legacy[1];
@@ -27,9 +31,11 @@
     const result = links.map((link, index) => {
       const id = postId(link);
       if (!id) throw new Error(`第 ${index + 1} 段找不到有效的 X 貼文網址。請貼上完整嵌入 HTML 或貼文網址。`);
-      return `<iframe src="https://platform.twitter.com/embed/Tweet.html?frame=false&amp;maxWidth=100%25&amp;id=${id}" width="100%" style="display:block;aspect-ratio:16/9;height:auto;border:0;" title="X 影片" allow="fullscreen; picture-in-picture" loading="lazy" allowfullscreen></iframe>`;
+      const path = new URL(link).pathname;
+      const user = path.match(/^\/([a-z0-9_]+)\/status\//i)?.[1] || 'i';
+      return `<blockquote class="twitter-tweet" data-media-max-width="100%"><a rel="nofollow" href="https://x.com/${user}/status/${id}">在 X 觀看影片</a></blockquote>`;
     });
-    return { html: result.join('\n'), count: result.length };
+    return { html: result.join('\n') + '\n<script async src="https://platform.x.com/widgets.js" charset="utf-8"></script>', count: result.length };
   }
 
   const form = document.querySelector('#xEmbedForm');
@@ -37,7 +43,7 @@
   const result = document.querySelector('#xEmbedOutput');
   const copy = document.querySelector('#xEmbedCopy');
   const status = document.querySelector('#xEmbedStatus');
-  form.previousElementSibling.textContent = '貼上 X 影片貼文網址、原始嵌入 HTML 或舊版影片 iframe，即可自動產生 16:9 自適應 iframe。多個網址請分行貼上。';
+  form.previousElementSibling.textContent = '貼上 X 影片貼文網址、原始嵌入 HTML 或舊版影片 iframe，即可產生自動調整高度的純影片嵌入碼。多個網址請分行貼上。';
   source.labels[0].firstChild.textContent = 'X 貼文網址或嵌入 HTML';
   source.placeholder = '貼上 X 影片嵌入 HTML 或貼文網址';
   const clear = document.createElement('button');
