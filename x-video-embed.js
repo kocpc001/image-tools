@@ -7,6 +7,8 @@
     try {
       const url = new URL(href);
       if (url.protocol === 'https:' && postHosts.has(url.hostname) && !url.username && !url.password) {
+        const legacy = url.pathname.match(/^\/i\/videos\/tweet\/(\d+)\/?$/);
+        if (legacy) return legacy[1];
         return url.pathname.match(/^\/(?:[a-z0-9_]+|i\/web)\/status\/(\d+)(?:\/video\/\d+)?\/?$/i)?.[1];
       }
     } catch {
@@ -18,14 +20,14 @@
   function convertEmbeds(input) {
     const template = document.createElement('template');
     template.innerHTML = input;
-    const quotes = template.content.querySelectorAll('blockquote.twitter-video, blockquote.twitter-tweet');
+    const quotes = template.content.querySelectorAll('blockquote.twitter-video, blockquote.twitter-tweet, iframe[src]');
     const links = quotes.length
-      ? [...quotes].map(quote => [...quote.querySelectorAll('a[href]')].at(-1)?.getAttribute('href'))
+      ? [...quotes].map(quote => quote.matches('iframe') ? quote.getAttribute('src') : [...quote.querySelectorAll('a[href]')].at(-1)?.getAttribute('href'))
       : input.trim().split(/\s+/);
     const result = links.map((link, index) => {
       const id = postId(link);
       if (!id) throw new Error(`第 ${index + 1} 段找不到有效的 X 貼文網址。請貼上完整嵌入 HTML 或貼文網址。`);
-      return `<iframe src="https://twitter.com/i/videos/tweet/${id}" width="100%" style="display:block;aspect-ratio:16/9;height:auto;border:0;" loading="lazy" allowfullscreen></iframe>`;
+      return `<iframe src="https://platform.twitter.com/embed/Tweet.html?frame=false&amp;maxWidth=100%25&amp;id=${id}" width="100%" style="display:block;aspect-ratio:16/9;height:auto;border:0;" title="X 影片" allow="fullscreen; picture-in-picture" loading="lazy" allowfullscreen></iframe>`;
     });
     return { html: result.join('\n'), count: result.length };
   }
@@ -35,7 +37,7 @@
   const result = document.querySelector('#xEmbedOutput');
   const copy = document.querySelector('#xEmbedCopy');
   const status = document.querySelector('#xEmbedStatus');
-  form.previousElementSibling.textContent = '貼上 X 影片貼文網址或嵌入 HTML，即可自動產生 16:9 自適應 iframe。多個網址請分行貼上。';
+  form.previousElementSibling.textContent = '貼上 X 影片貼文網址、原始嵌入 HTML 或舊版影片 iframe，即可自動產生 16:9 自適應 iframe。多個網址請分行貼上。';
   source.labels[0].firstChild.textContent = 'X 貼文網址或嵌入 HTML';
   source.placeholder = '貼上 X 影片嵌入 HTML 或貼文網址';
   const clear = document.createElement('button');
