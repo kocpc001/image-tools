@@ -841,6 +841,21 @@
     <input type="file" id="fileInput" multiple accept="image/*">
     <div id="status"></div>
 
+    <!-- 圖片裁切功能區塊 -->
+    <div id="cropImageArea" style="display: none; text-align: center; margin-top: 20px;">
+        <h3>圖片裁切</h3>
+        <div id="cropCanvasContainer" style="position: relative; display: inline-block;">
+            <canvas id="cropCanvas" style="border: 1px solid #000;"></canvas>
+            <canvas id="cropSelectionCanvas" style="position: absolute; top: 0; left: 0; z-index: 10;"></canvas>
+        </div>
+        <div style="margin-top: 10px;">
+            <button id="executeCropButton"
+                style="padding: 10px 15px; background-color: #007bff; color: white; border: none; cursor: pointer;">執行裁切</button>
+            <button id="cancelCropButton"
+                style="padding: 10px 15px; background-color: #dc3545; color: white; border: none; cursor: pointer;">取消</button>
+        </div>
+    </div>
+
     <!-- 統一預覽和編輯區域 -->
     <div id="previewArea" style="display: none; text-align: center; margin-top: 20px;">
         <h3>處理結果預覽</h3>
@@ -919,21 +934,6 @@
             <button id="borderlessMosaicTool">馬賽克工具</button>
             <button id="borderlessUndoButton">復原</button>
             <button id="borderlessClearButton">清除所有編輯</button>
-        </div>
-    </div>
-
-    <!-- 圖片裁切功能區塊 -->
-    <div id="cropImageArea" style="display: none; text-align: center; margin-top: 20px;">
-        <h3>圖片裁切</h3>
-        <div id="cropCanvasContainer" style="position: relative; display: inline-block;">
-            <canvas id="cropCanvas" style="border: 1px solid #000;"></canvas>
-            <canvas id="cropSelectionCanvas" style="position: absolute; top: 0; left: 0; z-index: 10;"></canvas>
-        </div>
-        <div style="margin-top: 10px;">
-            <button id="executeCropButton"
-                style="padding: 10px 15px; background-color: #007bff; color: white; border: none; cursor: pointer;">執行裁切</button>
-            <button id="cancelCropButton"
-                style="padding: 10px 15px; background-color: #dc3545; color: white; border: none; cursor: pointer;">取消</button>
         </div>
     </div>
 
@@ -2686,7 +2686,10 @@
                         // 重置裁切選區
                         cropSelection = { x: 0, y: 0, width: 0, height: 0, scaleFactor: scaleFactor }; // 新增：儲存縮放因子
                         isCropping = false;
-                        cropImageArea.style.display = 'block'; // 確保裁切區域顯示
+                        cropImageArea.style.display = 'block';
+                        if (cropImageArea.getBoundingClientRect().top < 0) {
+                            cropImageArea.scrollIntoView({ block: 'start' });
+                        }
                 } catch (error) {
                     console.error('Error loading originalCropImage', error);
                     status.innerHTML += '<br>圖片載入失敗，請檢查圖片檔案。';
@@ -2849,6 +2852,7 @@
         }
 
         function cancelCrop() {
+            cropImageArea.style.display = 'none';
             originalCropImage = null;
             cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
             cropSelectionCtx.clearRect(0, 0, cropSelectionCanvas.width, cropSelectionCanvas.height);
